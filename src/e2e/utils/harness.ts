@@ -1,11 +1,14 @@
 import http from 'http'
 import { exec } from 'node:child_process'
 import { resolve } from 'node:path'
+import dotenv from 'dotenv'
 import { Server } from 'socket.io'
 import { createApp } from '../../app'
 import { setupSockets } from '../../sockets'
 import { Container } from '../../shared/container'
 import { DatabaseAsker } from './database.asker'
+
+dotenv.config({ path: ['.env.local', '.env'] })
 
 const MIGRATIONS_DIR = resolve(__dirname, '../../../migrations')
 
@@ -16,10 +19,10 @@ function execAsync(cmd: string): Promise<void> {
 }
 
 const DB = {
-  host: process.env.E2E_DB_HOST ?? '127.0.0.1',
-  port: Number(process.env.E2E_DB_PORT ?? 3306),
-  user: process.env.E2E_DB_USER ?? 'carolina',
-  password: process.env.E2E_DB_PASSWORD ?? '12345',
+  host: process.env.E2E_DB_HOST ?? process.env.DB_HOST ?? 'localhost',
+  port: Number(process.env.E2E_DB_PORT ?? process.env.DB_PORT ?? 3306),
+  user: process.env.E2E_DB_USER ?? process.env.DB_USER ?? 'root',
+  password: process.env.E2E_DB_PASSWORD ?? process.env.DB_PASSWORD ?? '',
   database: 'knuclebones_test',
 }
 
