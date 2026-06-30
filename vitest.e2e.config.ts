@@ -6,9 +6,6 @@ export default defineConfig({
     include: ['src/e2e/**/*.test.ts'],
     testTimeout: 15000,
     hookTimeout: 20000,
-    pool: 'forks',
-    poolOptions: {
-      forks: { singleFork: true },
-    },
+    fileParallelism: false,
   },
 })
