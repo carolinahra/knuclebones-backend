@@ -1,10 +1,10 @@
 import { Server } from "socket.io";
-import { container } from "../shared/container";
+import type { Container } from "../shared/container";
 import { GameHandler } from "./handlers/game.handler";
 import { LobbyHandler } from "./handlers/lobby.handler";
 import { MatchHandler } from "./handlers/match.handler";
 
-export function setupSockets(io: Server): void {
+export function setupSockets(io: Server, c: Container, graceMs = 60_000): void {
   io.use(async (socket, next) => {
     const uuid = socket.handshake.auth?.uuid as string | undefined;
     if (!uuid) {
@@ -12,7 +12,7 @@ export function setupSockets(io: Server): void {
       return;
     }
     try {
-      await container.playerService.validateExists(uuid);
+      await c.playerService.validateExists(uuid);
       next();
     } catch {
       next(new Error("unknown_player"));
@@ -20,14 +20,14 @@ export function setupSockets(io: Server): void {
   });
 
   io.on("connection", (socket) => {
-    const uuid = socket.handshake.auth?.uuid as string
-    socket.join(`user:${uuid}`)
-    new GameHandler(io, socket, container.exceptionService, container.matchService).register()
-    new LobbyHandler(io, socket, container.lobbyService, container.playerService, container.matchService, container.exceptionService).register()
-    new MatchHandler(io, socket, container.exceptionService, container.matchService).register()
+    const uuid = socket.handshake.auth?.uuid as string;
+    socket.join(`user:${uuid}`);
+    new GameHandler(io, socket, c.exceptionService, c.matchService).register();
+    new LobbyHandler(io, socket, c.lobbyService, c.playerService, c.matchService, c.exceptionService).register();
+    new MatchHandler(io, socket, c.exceptionService, c.matchService, graceMs).register();
 
-    void container.matchService.getActiveMatchForPlayer(uuid).then((matchId) => {
-      if (matchId !== null) socket.emit("resume_match", { matchId })
-    }).catch(() => {/* Redis error — skip, player navigates manually */})
+    void c.matchService.getActiveMatchForPlayer(uuid).then((matchId) => {
+      if (matchId !== null) socket.emit("resume_match", { matchId });
+    }).catch(() => {});
   });
 }
