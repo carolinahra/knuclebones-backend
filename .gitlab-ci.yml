@@ -1,0 +1,87 @@
+stages:
+  - test
+  - build
+  - deploy
+
+variables:
+  E2E_MODE: "native"  # "native" (GitLab services, no docker) or "docker" (dind + docker-compose.test.yml)
+
+unit_tests:
+  stage: test
+  image: node:22-alpine
+  script:
+    - npm ci
+    - npm test
+
+e2e_tests_native:
+  stage: test
+  image: node:22-alpine
+  rules:
+    - if: '$E2E_MODE == "native"'
+  services:
+    - mysql:8
+    - redis:7-alpine
+  variables:
+    MYSQL_ROOT_PASSWORD: testpass
+    E2E_DB_HOST: mysql
+    E2E_DB_PORT: "3306"
+    E2E_DB_USER: root
+    E2E_DB_PASSWORD: testpass
+    E2E_REDIS_URL: redis://redis:6379/1
+  before_script:
+    - apk add --no-cache mariadb-client
+  script:
+    - npm ci
+    - npm run test:e2e:run
+
+e2e_tests_docker:
+  stage: test
+  image: docker:24
+  rules:
+    - if: '$E2E_MODE == "docker"'
+  services:
+    - docker:24-dind
+  variables:
+    DOCKER_HOST: tcp://docker:2375
+    DOCKER_TLS_CERTDIR: ""
+    E2E_DB_HOST: docker
+    E2E_REDIS_URL: redis://docker:6380/1
+  before_script:
+    - apk add --no-cache nodejs npm docker-cli-compose
+  script:
+    - npm ci
+    - npm run test:e2e
+
+build_app:
+  stage: build
+  image: node:22-alpine
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+  script:
+    - npm ci
+    - npm run build
+  artifacts:
+    paths:
+      - dist/
+      - package.json
+      - package-lock.json
+    expire_in: 1 hour
+
+deploy_production:
+  stage: deploy
+  image: alpine:latest
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+      when: manual
+  before_script:
+    - apk add --no-cache openssh-client rsync
+    - eval $(ssh-agent -s)
+    - echo "$SSH_PRIVATE_KEY" | tr -d '\r' | ssh-add -
+    - mkdir -p ~/.ssh
+    - chmod 700 ~/.ssh
+    - ssh-keyscan -H "$VPS_HOST" >> ~/.ssh/known_hosts
+    - chmod 644 ~/.ssh/known_hosts
+  script:
+    - rsync -az --delete dist/ "$VPS_USER@$VPS_HOST:$APP_DIR/dist/"
+    - rsync -az package.json package-lock.json "$VPS_USER@$VPS_HOST:$APP_DIR/"
+    - ssh "$VPS_USER@$VPS_HOST" "cd $APP_DIR && npm ci --omit=dev && mkdir -p tmp && touch tmp/restart.txt"
