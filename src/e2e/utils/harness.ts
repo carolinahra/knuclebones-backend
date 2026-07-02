@@ -109,7 +109,7 @@ export class KnuckleBonesHarness {
     const { user, password, host, port } = DB;
     return new Promise((resolve, reject) =>
       exec(
-        `mysql -u${user} -p${password} -h${host} -P${port} -e "CREATE DATABASE IF NOT EXISTS knuclebones_test"`,
+        `mysql --skip-ssl -u${user} -p${password} -h${host} -P${port} -e "CREATE DATABASE IF NOT EXISTS knuclebones_test"`,
         (err) => (err ? reject(err) : resolve()),
       ),
     );
@@ -119,7 +119,7 @@ export class KnuckleBonesHarness {
     const { user, password, host, port, database } = DB;
     return new Promise((resolve, reject) =>
       exec(
-        `mysql -u${user} -p${password} -h${host} -P${port} ${database} < "${DUMP_FILE}"`,
+        `mysql --skip-ssl -u${user} -p${password} -h${host} -P${port} ${database} < "${DUMP_FILE}"`,
         (err) => (err ? reject(err) : resolve()),
       ),
     );
