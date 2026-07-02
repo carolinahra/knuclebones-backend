@@ -1,4 +1,5 @@
-import { describe, it, expect, vi, beforeAll, afterAll, afterEach } from 'vitest'
+import { describe, it, before, after, afterEach } from 'node:test'
+import assert from 'node:assert/strict'
 import { createServer } from 'http'
 import { Server } from 'socket.io'
 import { io as Client, Socket as ClientSocket } from 'socket.io-client'
@@ -8,20 +9,21 @@ import { MatchHandler } from './match.handler'
 import { container } from '../../shared/container'
 import { NotYourTurnException } from '../../shared/exceptions/not-your-turn.exception'
 import { NotBotModeException } from '../../shared/exceptions/not-bot-mode.exception'
+import { fn } from '../../test-utils/mock'
 
-const mockMatchService = vi.hoisted(() => ({
-  placeDie: vi.fn(),
-  botPlay: vi.fn(),
-  getGameState: vi.fn().mockResolvedValue({}),
-  getById: vi.fn(),
-  forfeitMatch: vi.fn(),
-  setDisconnectDeadline: vi.fn().mockResolvedValue(undefined),
-  clearDisconnectDeadline: vi.fn().mockResolvedValue(false),
-  resolveExpiredForfeit: vi.fn().mockResolvedValue(null),
-}))
-const mockPlayerService = vi.hoisted(() => ({
-  validateExists: vi.fn().mockResolvedValue(true),
-}))
+const mockMatchService = {
+  placeDie: fn(),
+  botPlay: fn(),
+  getGameState: fn().mockResolvedValue({}),
+  getById: fn(),
+  forfeitMatch: fn(),
+  setDisconnectDeadline: fn().mockResolvedValue(undefined),
+  clearDisconnectDeadline: fn().mockResolvedValue(false),
+  resolveExpiredForfeit: fn().mockResolvedValue(null),
+}
+const mockPlayerService = {
+  validateExists: fn().mockResolvedValue(true),
+}
 
 function createTestServer(): Promise<{ io: Server; port: number; close: () => Promise<void> }> {
   return new Promise(resolve => {
@@ -58,11 +60,11 @@ describe('GameHandler — place_die', () => {
   let close: () => Promise<void>
   let client: ClientSocket
 
-  beforeAll(async () => {
+  before(async () => {
     ;({ port, close } = await createTestServer())
   })
 
-  afterAll(() => close())
+  after(() => close())
   afterEach(() => { if (client?.connected) client.disconnect() })
 
   it('emits game_state to room after valid placement', () => {
@@ -83,7 +85,7 @@ describe('GameHandler — place_die', () => {
 
       client.once('game_state', () => {
         client.on('game_state', state => {
-          expect(state.currentTurn).toBe('p2')
+          assert.strictEqual(state.currentTurn, 'p2')
           resolve()
         })
         client.emit('place_die', { matchId: 1, column: 0 })
@@ -103,7 +105,7 @@ describe('GameHandler — place_die', () => {
 
       client.once('game_state', () => {
         client.on('error', err => {
-          expect(err.code).toBe('NOT_YOUR_TURN')
+          assert.strictEqual(err.code, 'NOT_YOUR_TURN')
           resolve()
         })
         client.emit('place_die', { matchId: 1, column: 0 })

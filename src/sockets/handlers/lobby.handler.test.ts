@@ -1,4 +1,5 @@
-import { describe, it, expect, vi, beforeAll, afterAll, afterEach } from 'vitest'
+import { describe, it, before, after, afterEach } from 'node:test'
+import assert from 'node:assert/strict'
 import { createServer } from 'http'
 import { Server } from 'socket.io'
 import { io as Client, Socket as ClientSocket } from 'socket.io-client'
@@ -6,18 +7,19 @@ import type { AddressInfo } from 'net'
 import { LobbyHandler } from './lobby.handler'
 import type { QueueEntry } from '../../shared/types'
 import { container } from '../../shared/container'
+import { fn, assertNotCalled } from '../../test-utils/mock'
 
-const mockLobbyService = vi.hoisted(() => ({
-  join: vi.fn(),
-  leave: vi.fn(),
-}))
-const mockPlayerService = vi.hoisted(() => ({
-  validateExists: vi.fn().mockResolvedValue(true),
-  getByUuid: vi.fn(),
-}))
-const mockMatchService = vi.hoisted(() => ({
-  createMatch: vi.fn(),
-}))
+const mockLobbyService = {
+  join: fn(),
+  leave: fn(),
+}
+const mockPlayerService = {
+  validateExists: fn().mockResolvedValue(true),
+  getByUuid: fn(),
+}
+const mockMatchService = {
+  createMatch: fn(),
+}
 
 function createTestServer(): Promise<{ port: number; close: () => Promise<void> }> {
   return new Promise(resolve => {
@@ -50,16 +52,18 @@ describe('LobbyHandler', () => {
   let clientA: ClientSocket
   let clientB: ClientSocket
 
-  beforeAll(async () => {
+  before(async () => {
     ;({ port, close } = await createTestServer())
   })
 
-  afterAll(() => close())
+  after(() => close())
 
   afterEach(() => {
     if (clientA?.connected) clientA.disconnect()
     if (clientB?.connected) clientB.disconnect()
-    vi.clearAllMocks()
+    Object.values(mockLobbyService).forEach(m => (m as any).mockReset?.())
+    Object.values(mockPlayerService).forEach(m => (m as any).mockReset?.())
+    Object.values(mockMatchService).forEach(m => (m as any).mockReset?.())
     mockPlayerService.validateExists.mockResolvedValue(true)
   })
 
@@ -69,7 +73,7 @@ describe('LobbyHandler', () => {
     return new Promise<void>(resolve => {
       clientA = Client(`http://localhost:${port}`, { auth: { uuid: 'uuid-A' } })
       clientA.on('lobby_count', ({ count }) => {
-        expect(count).toBe(2)
+        assert.strictEqual(count, 2)
         resolve()
       })
       clientA.on('connect', () => {
@@ -82,7 +86,7 @@ describe('LobbyHandler', () => {
     return new Promise<void>(resolve => {
       clientA = Client(`http://localhost:${port}`, { auth: { uuid: 'uuid-A' } })
       clientA.on('error', ({ code }) => {
-        expect(code).toBe('INVALID_QUEUE_PARAMS')
+        assert.strictEqual(code, 'INVALID_QUEUE_PARAMS')
         resolve()
       })
       clientA.on('connect', () => {
@@ -97,7 +101,7 @@ describe('LobbyHandler', () => {
     return new Promise<void>(resolve => {
       clientA = Client(`http://localhost:${port}`, { auth: { uuid: 'uuid-A' } })
       clientA.on('error', ({ code }) => {
-        expect(code).toBe('ALREADY_IN_QUEUE')
+        assert.strictEqual(code, 'ALREADY_IN_QUEUE')
         resolve()
       })
       clientA.on('connect', () => {
@@ -112,7 +116,7 @@ describe('LobbyHandler', () => {
     return new Promise<void>(resolve => {
       clientA = Client(`http://localhost:${port}`, { auth: { uuid: 'uuid-A' } })
       clientA.on('error', ({ code }) => {
-        expect(code).toBe('INTERNAL_ERROR')
+        assert.strictEqual(code, 'INTERNAL_ERROR')
         resolve()
       })
       clientA.on('connect', () => {
@@ -150,8 +154,8 @@ describe('LobbyHandler', () => {
         clientB = Client(`http://localhost:${port}`, { auth: { uuid: 'uuid-B' } })
 
         clientB.on('match_found', ({ matchId, opponentUuid }) => {
-          expect(matchId).toBe(42)
-          expect(opponentUuid).toBe('uuid-A')
+          assert.strictEqual(matchId, 42)
+          assert.strictEqual(opponentUuid, 'uuid-A')
           done()
         })
 
@@ -164,8 +168,8 @@ describe('LobbyHandler', () => {
       const done = () => { if (++matched === 2) resolve() }
 
       clientA.on('match_found', ({ matchId, opponentUuid }) => {
-        expect(matchId).toBe(42)
-        expect(opponentUuid).toBe('uuid-B')
+        assert.strictEqual(matchId, 42)
+        assert.strictEqual(opponentUuid, 'uuid-B')
         done()
       })
 
@@ -179,7 +183,7 @@ describe('LobbyHandler', () => {
     return new Promise<void>(resolve => {
       clientA = Client(`http://localhost:${port}`, { auth: { uuid: 'uuid-A' } })
       clientA.on('error', ({ code }) => {
-        expect(code).toBe('INTERNAL_ERROR')
+        assert.strictEqual(code, 'INTERNAL_ERROR')
         resolve()
       })
       clientA.on('connect', () => {
@@ -190,16 +194,16 @@ describe('LobbyHandler', () => {
 
   it('does not crash the process when lobbyService.leave rejects on disconnect', async () => {
     mockLobbyService.leave.mockRejectedValue(new Error('redis down'))
-    const onUnhandledRejection = vi.fn()
-    process.on('unhandledRejection', onUnhandledRejection)
+    const onUnhandledRejection = fn()
+    process.on('unhandledRejection', onUnhandledRejection as any)
 
     clientA = Client(`http://localhost:${port}`, { auth: { uuid: 'uuid-A' } })
     await new Promise<void>(resolve => clientA.on('connect', resolve))
     clientA.disconnect()
     await new Promise(r => setTimeout(r, 50))
 
-    process.off('unhandledRejection', onUnhandledRejection)
-    expect(onUnhandledRejection).not.toHaveBeenCalled()
+    process.off('unhandledRejection', onUnhandledRejection as any)
+    assertNotCalled(onUnhandledRejection)
   })
 
   it('broadcasts lobby_count on leave_queue', () => {
@@ -208,7 +212,7 @@ describe('LobbyHandler', () => {
     return new Promise<void>(resolve => {
       clientA = Client(`http://localhost:${port}`, { auth: { uuid: 'uuid-A' } })
       clientA.on('lobby_count', ({ count }) => {
-        expect(count).toBe(1)
+        assert.strictEqual(count, 1)
         resolve()
       })
       clientA.on('connect', () => {

@@ -1,4 +1,5 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, mock } from 'node:test'
+import assert from 'node:assert/strict'
 import { LocalAIBotService } from '../local-ai-bot.service'
 import type { GameState } from '../../../shared/types'
 
@@ -21,7 +22,7 @@ describe('LocalAIBotService.evaluateColumn', () => {
   it('myGain is the die value when placing on an empty column', () => {
     const gameState = makeGameState({ diceValue: 6 })
     const { myGain } = bot.evaluateColumn(gameState, 6, 0)
-    expect(myGain).toBe(6)
+    assert.strictEqual(myGain, 6)
   })
 
   it('myGain accounts for multiplier when matching dice already exist', () => {
@@ -32,7 +33,7 @@ describe('LocalAIBotService.evaluateColumn', () => {
       }
     })
     const { myGain } = bot.evaluateColumn(gameState, 6, 0)
-    expect(myGain).toBe(18)
+    assert.strictEqual(myGain, 18)
   })
 
   it('theirLoss is 0 when opponent has no matching dice in the column', () => {
@@ -44,7 +45,7 @@ describe('LocalAIBotService.evaluateColumn', () => {
       }
     })
     const { theirLoss } = bot.evaluateColumn(gameState, 6, 0)
-    expect(theirLoss).toBe(0)
+    assert.strictEqual(theirLoss, 0)
   })
 
   it('theirLoss equals the score contribution of cancelled opponent dice', () => {
@@ -55,7 +56,7 @@ describe('LocalAIBotService.evaluateColumn', () => {
       }
     })
     const { theirLoss } = bot.evaluateColumn(gameState, 6, 0)
-    expect(theirLoss).toBe(24)
+    assert.strictEqual(theirLoss, 24)
   })
 
   it('theirLoss only cancels the matching value, leaves others intact', () => {
@@ -66,26 +67,26 @@ describe('LocalAIBotService.evaluateColumn', () => {
       }
     })
     const { theirLoss } = bot.evaluateColumn(gameState, 6, 0)
-    expect(theirLoss).toBe(6)
+    assert.strictEqual(theirLoss, 6)
   })
 })
 
 describe('LocalAIBotService.decide — easy', () => {
   it('returns a valid column index', async () => {
-    vi.useFakeTimers()
+    mock.timers.enable(['setTimeout'])
     const bot = new LocalAIBotService()
     const gameState = makeGameState()
 
     const promise = bot.decide(gameState, 'easy')
-    await vi.runAllTimersAsync()
+    mock.timers.runAll()
     const column = await promise
 
-    expect([0, 1, 2]).toContain(column)
-    vi.useRealTimers()
+    assert.ok([0, 1, 2].includes(column))
+    mock.timers.reset()
   })
 
   it('never returns a full column', async () => {
-    vi.useFakeTimers()
+    mock.timers.enable(['setTimeout'])
     const bot = new LocalAIBotService()
     const gameState = makeGameState({
       state: {
@@ -95,17 +96,17 @@ describe('LocalAIBotService.decide — easy', () => {
     })
 
     const promise = bot.decide(gameState, 'easy')
-    await vi.runAllTimersAsync()
+    mock.timers.runAll()
     const column = await promise
 
-    expect(column).not.toBe(0)
-    vi.useRealTimers()
+    assert.notStrictEqual(column, 0)
+    mock.timers.reset()
   })
 })
 
 describe('LocalAIBotService.decide — medium', () => {
   it('picks the column with the highest score gain for the bot', async () => {
-    vi.useFakeTimers()
+    mock.timers.enable(['setTimeout'])
     const bot = new LocalAIBotService()
     const gameState = makeGameState({
       diceValue: 3,
@@ -116,15 +117,15 @@ describe('LocalAIBotService.decide — medium', () => {
     })
 
     const promise = bot.decide(gameState, 'medium')
-    await vi.runAllTimersAsync()
+    mock.timers.runAll()
     const column = await promise
 
-    expect(column).toBe(1)
-    vi.useRealTimers()
+    assert.strictEqual(column, 1)
+    mock.timers.reset()
   })
 
   it('ignores opponent cancellation when choosing column', async () => {
-    vi.useFakeTimers()
+    mock.timers.enable(['setTimeout'])
     const bot = new LocalAIBotService()
     const gameState = makeGameState({
       diceValue: 6,
@@ -135,17 +136,17 @@ describe('LocalAIBotService.decide — medium', () => {
     })
 
     const promise = bot.decide(gameState, 'medium')
-    await vi.runAllTimersAsync()
+    mock.timers.runAll()
     const column = await promise
 
-    expect(column).toBe(1)
-    vi.useRealTimers()
+    assert.strictEqual(column, 1)
+    mock.timers.reset()
   })
 })
 
 describe('LocalAIBotService.decide — hard', () => {
   it('picks the column with the highest combined score (myGain + theirLoss)', async () => {
-    vi.useFakeTimers()
+    mock.timers.enable(['setTimeout'])
     const bot = new LocalAIBotService()
     const gameState = makeGameState({
       diceValue: 6,
@@ -156,15 +157,15 @@ describe('LocalAIBotService.decide — hard', () => {
     })
 
     const promise = bot.decide(gameState, 'hard')
-    await vi.runAllTimersAsync()
+    mock.timers.runAll()
     const column = await promise
 
-    expect(column).toBe(0)
-    vi.useRealTimers()
+    assert.strictEqual(column, 0)
+    mock.timers.reset()
   })
 
   it('picks highest myGain column when no cancellation is possible', async () => {
-    vi.useFakeTimers()
+    mock.timers.enable(['setTimeout'])
     const bot = new LocalAIBotService()
     const gameState = makeGameState({
       diceValue: 4,
@@ -175,10 +176,10 @@ describe('LocalAIBotService.decide — hard', () => {
     })
 
     const promise = bot.decide(gameState, 'hard')
-    await vi.runAllTimersAsync()
+    mock.timers.runAll()
     const column = await promise
 
-    expect(column).toBe(1)
-    vi.useRealTimers()
+    assert.strictEqual(column, 1)
+    mock.timers.reset()
   })
 })

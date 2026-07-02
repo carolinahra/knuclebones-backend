@@ -1,4 +1,5 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it } from 'node:test'
+import assert from 'node:assert/strict'
 import { Container } from './container'
 
 describe('Container redis', () => {
@@ -10,6 +11,6 @@ describe('Container redis', () => {
 
     const redis = container.redis
 
-    expect(() => redis.emit('error', new Error('connection refused'))).not.toThrow()
+    assert.doesNotThrow(() => redis.emit('error', new Error('connection refused')))
   })
 })

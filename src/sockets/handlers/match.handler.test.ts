@@ -1,4 +1,5 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, beforeEach, afterEach } from 'node:test'
+import assert from 'node:assert/strict'
 import { createServer } from 'http'
 import { Server } from 'socket.io'
 import { io as Client, Socket as ClientSocket } from 'socket.io-client'
@@ -6,21 +7,22 @@ import type { AddressInfo } from 'net'
 import { MatchHandler, ForfeitTracker } from './match.handler'
 import { container } from '../../shared/container'
 import { SessionExpiredException } from '../../shared/exceptions'
+import { fn, assertCalledWith, assertNotCalled } from '../../test-utils/mock'
 
 const GRACE_MS = 50
 
-const mockMatchService = vi.hoisted(() => ({
-  getGameState: vi.fn().mockResolvedValue({}),
-  getById: vi.fn(),
-  forfeitMatch: vi.fn(),
-  setDisconnectDeadline: vi.fn().mockResolvedValue(undefined),
-  clearDisconnectDeadline: vi.fn().mockResolvedValue(false),
-  resolveExpiredForfeit: vi.fn().mockResolvedValue(null),
-  expireMatch: vi.fn().mockResolvedValue(undefined),
-}))
-const mockPlayerService = vi.hoisted(() => ({
-  validateExists: vi.fn().mockResolvedValue(true),
-}))
+const mockMatchService = {
+  getGameState: fn().mockResolvedValue({}),
+  getById: fn(),
+  forfeitMatch: fn(),
+  setDisconnectDeadline: fn().mockResolvedValue(undefined),
+  clearDisconnectDeadline: fn().mockResolvedValue(false),
+  resolveExpiredForfeit: fn().mockResolvedValue(null),
+  expireMatch: fn().mockResolvedValue(undefined),
+}
+const mockPlayerService = {
+  validateExists: fn().mockResolvedValue(true),
+}
 
 function createTestServer(): Promise<{ port: number; close: () => Promise<void>; tracker: ForfeitTracker }> {
   return new Promise(resolve => {
@@ -74,10 +76,14 @@ describe('MatchHandler grace period enforcement', () => {
     await new Promise(r => setTimeout(r, 20))
     tracker.cancelAll()
     await close()
-    vi.clearAllMocks()
+    Object.values(mockMatchService).forEach(m => (m as any).mockReset?.())
+    Object.values(mockPlayerService).forEach(m => (m as any).mockReset?.())
     mockMatchService.getGameState.mockResolvedValue({})
+    mockMatchService.setDisconnectDeadline.mockResolvedValue(undefined)
     mockMatchService.clearDisconnectDeadline.mockResolvedValue(false)
     mockMatchService.resolveExpiredForfeit.mockResolvedValue(null)
+    mockMatchService.expireMatch.mockResolvedValue(undefined)
+    mockPlayerService.validateExists.mockResolvedValue(true)
   })
 
   it('forfeits the match in favor of the opponent once the grace period elapses without reconnect', async () => {
@@ -101,8 +107,8 @@ describe('MatchHandler grace period enforcement', () => {
     clientA.disconnect()
 
     const result = await forfeited
-    expect(mockMatchService.forfeitMatch).toHaveBeenCalledWith(1, 'uuid-A')
-    expect(result).toEqual({ winnerUuid: 'uuid-B', loserUuid: 'uuid-A' })
+    assertCalledWith(mockMatchService.forfeitMatch, 1, 'uuid-A')
+    assert.deepStrictEqual(result, { winnerUuid: 'uuid-B', loserUuid: 'uuid-A' })
   })
 
   it('cancels the forfeit and notifies the room when the disconnected player rejoins before the grace period elapses', async () => {
@@ -132,7 +138,7 @@ describe('MatchHandler grace period enforcement', () => {
     await reconnected
     await new Promise(r => setTimeout(r, GRACE_MS + 30))
 
-    expect(mockMatchService.forfeitMatch).not.toHaveBeenCalled()
+    assertNotCalled(mockMatchService.forfeitMatch)
   })
 
   it('forfeits immediately when a player explicitly leaves the game, with no grace period', async () => {
@@ -153,8 +159,8 @@ describe('MatchHandler grace period enforcement', () => {
     clientA.emit('leave_game', { matchId: 1 })
 
     const result = await forfeited
-    expect(mockMatchService.forfeitMatch).toHaveBeenCalledWith(1, 'uuid-A')
-    expect(result).toEqual({ winnerUuid: 'uuid-B', loserUuid: 'uuid-A' })
+    assertCalledWith(mockMatchService.forfeitMatch, 1, 'uuid-A')
+    assert.deepStrictEqual(result, { winnerUuid: 'uuid-B', loserUuid: 'uuid-A' })
   })
 
   it('does not start a forfeit timer when the disconnecting socket has another active tab in the same match', async () => {
@@ -178,8 +184,8 @@ describe('MatchHandler grace period enforcement', () => {
     clientA.disconnect()
     await new Promise(r => setTimeout(r, GRACE_MS + 30))
 
-    expect(disconnectedEvents).toHaveLength(0)
-    expect(mockMatchService.forfeitMatch).not.toHaveBeenCalled()
+    assert.strictEqual(disconnectedEvents.length, 0)
+    assertNotCalled(mockMatchService.forfeitMatch)
   })
 
   it('emits opponent_reconnected when disconnect fires during join_game async awaits (race condition)', async () => {
@@ -220,7 +226,7 @@ describe('MatchHandler grace period enforcement', () => {
       setTimeout(() => reject(new Error('timeout waiting for opponent_reconnected')), 500)
     })
     void reconnected
-    expect(mockMatchService.forfeitMatch).not.toHaveBeenCalled()
+    assertNotCalled(mockMatchService.forfeitMatch)
   })
 
   it('resolves an already-expired forfeit deadline lazily on join_game, e.g. after a server restart', async () => {
@@ -233,8 +239,8 @@ describe('MatchHandler grace period enforcement', () => {
     clientB.emit('join_game', { matchId: 1 })
 
     const result = await forfeited
-    expect(result).toEqual({ winnerUuid: 'uuid-B', loserUuid: 'uuid-A' })
-    expect(mockMatchService.getGameState).not.toHaveBeenCalled()
+    assert.deepStrictEqual(result, { winnerUuid: 'uuid-B', loserUuid: 'uuid-A' })
+    assertNotCalled(mockMatchService.getGameState)
   })
 
   it('tells a late-joining client the match already ended instead of a generic error', async () => {
@@ -249,6 +255,6 @@ describe('MatchHandler grace period enforcement', () => {
     clientA.emit('join_game', { matchId: 1 })
 
     const result = await Promise.race([ended, errored.then(() => { throw new Error('got generic error instead') })])
-    expect(result).toEqual({ status: 'abandoned', winnerUuid: 'uuid-B' })
+    assert.deepStrictEqual(result, { status: 'abandoned', winnerUuid: 'uuid-B' })
   })
 })

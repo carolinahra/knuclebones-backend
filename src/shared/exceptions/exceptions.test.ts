@@ -1,4 +1,5 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it } from 'node:test'
+import assert from 'node:assert/strict'
 import { NotYourTurnException } from './not-your-turn.exception'
 import { InvalidMoveException } from './invalid-move.exception'
 import { SessionExpiredException } from './session-expired.exception'
@@ -8,37 +9,37 @@ import { MatchNotFoundException } from './match-not-found.exception'
 describe('exceptions', () => {
   it('NotYourTurnException has correct code, statusCode and default message', () => {
     const ex = new NotYourTurnException()
-    expect(ex.code).toBe('NOT_YOUR_TURN')
-    expect(ex.statusCode).toBe(400)
-    expect(ex.message).toBe('It is not your turn')
-    expect(ex instanceof Error).toBe(true)
+    assert.strictEqual(ex.code, 'NOT_YOUR_TURN')
+    assert.strictEqual(ex.statusCode, 400)
+    assert.strictEqual(ex.message, 'It is not your turn')
+    assert.ok(ex instanceof Error)
   })
 
   it('NotYourTurnException accepts custom message', () => {
     const ex = new NotYourTurnException('custom msg')
-    expect(ex.message).toBe('custom msg')
+    assert.strictEqual(ex.message, 'custom msg')
   })
 
   it('InvalidMoveException has correct code', () => {
     const ex = new InvalidMoveException()
-    expect(ex.code).toBe('INVALID_MOVE')
-    expect(ex.statusCode).toBe(400)
+    assert.strictEqual(ex.code, 'INVALID_MOVE')
+    assert.strictEqual(ex.statusCode, 400)
   })
 
   it('SessionExpiredException has correct code', () => {
     const ex = new SessionExpiredException()
-    expect(ex.code).toBe('SESSION_EXPIRED')
+    assert.strictEqual(ex.code, 'SESSION_EXPIRED')
   })
 
   it('PlayerNotFoundException has statusCode 404', () => {
     const ex = new PlayerNotFoundException()
-    expect(ex.code).toBe('PLAYER_NOT_FOUND')
-    expect(ex.statusCode).toBe(404)
+    assert.strictEqual(ex.code, 'PLAYER_NOT_FOUND')
+    assert.strictEqual(ex.statusCode, 404)
   })
 
   it('MatchNotFoundException has statusCode 404', () => {
     const ex = new MatchNotFoundException()
-    expect(ex.code).toBe('MATCH_NOT_FOUND')
-    expect(ex.statusCode).toBe(404)
+    assert.strictEqual(ex.code, 'MATCH_NOT_FOUND')
+    assert.strictEqual(ex.statusCode, 404)
   })
 })
