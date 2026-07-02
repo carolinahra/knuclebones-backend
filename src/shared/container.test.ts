@@ -12,5 +12,6 @@ describe('Container redis', () => {
     const redis = container.redis
 
     assert.doesNotThrow(() => redis.emit('error', new Error('connection refused')))
+    redis.disconnect()
   })
 })
