@@ -1,25 +1,15 @@
 import { Kysely } from "kysely";
 import { Repository } from "../../shared/repository";
-import type {
-  MatchTable,
-  RoundTable,
-} from "../../shared/database-models/match.database-model";
+import type { MatchTable } from "../../shared/database-models/match.database-model";
 import type { PlayerTable } from "../../shared/database-models/player.database-model";
-import type { BoardState, MatchStatus } from "../../shared/types";
+import type { MatchStatus } from "../../shared/types";
 import type { CreateMatchConfig, MatchWithPlayers } from "./match.types";
-import { Round } from "./round";
 
-type MatchDb = MatchTable & RoundTable & PlayerTable;
+type MatchDb = MatchTable & PlayerTable;
 
 export abstract class MatchRepository extends Repository {
   abstract create(config: CreateMatchConfig): Promise<number>;
   abstract findById(matchId: number): Promise<MatchWithPlayers | null>;
-  abstract insertRound(
-    matchId: number,
-    roundNumber: number,
-    state: BoardState,
-  ): Promise<void>;
-  abstract getRounds(matchId: number): Promise<Round[]>;
   abstract endMatch(
     matchId: number,
     winnerId: number | null,
@@ -74,31 +64,6 @@ export class KyselyMatchRepository extends MatchRepository {
       .where("m.id", "=", matchId)
       .executeTakeFirst();
     return (row as MatchWithPlayers) ?? null;
-  }
-
-  async insertRound(
-    matchId: number,
-    roundNumber: number,
-    state: BoardState,
-  ): Promise<void> {
-    await this.db
-      .insertInto("round")
-      .values({
-        match_id: matchId,
-        round_number: roundNumber,
-        state: JSON.stringify(state),
-      })
-      .execute();
-  }
-
-  async getRounds(matchId: number): Promise<Round[]> {
-    const rows = await this.db
-      .selectFrom("round")
-      .selectAll()
-      .where("match_id", "=", matchId)
-      .orderBy("round_number", "asc")
-      .execute();
-    return rows.map(Round.fromTuple);
   }
 
   async endMatch(

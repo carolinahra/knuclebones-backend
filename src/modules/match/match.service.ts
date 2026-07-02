@@ -12,12 +12,13 @@ import type { MatchRepository } from "./match.repository";
 import type { BotService } from "../bot/bot.service";
 import type { CoinsService } from "../coins/coins.service";
 import type { PlayerService } from "../player/player.service";
+import type { TurnService } from "./turn.service";
 import type {
   CreateMatchConfig,
   MatchWithPlayers,
   PlaceDieResult,
 } from "./match.types";
-import type { Round } from "./round";
+import type { MatchTurn } from "./turn";
 
 export class MatchService {
   private readonly rules: RulesEngine;
@@ -28,6 +29,7 @@ export class MatchService {
     private readonly coinsService: CoinsService,
     private readonly playerService: PlayerService,
     private readonly redis: Redis,
+    private readonly turnService: TurnService,
     rulesEngine?: RulesEngine,
   ) {
     this.rules = rulesEngine ?? new RulesEngine();
@@ -77,8 +79,17 @@ export class MatchService {
       diceValue,
     );
 
+    await this.turnService.saveTurn(
+      matchId,
+      gameState.matchRoundNumber,
+      playerTurn,
+      diceValue,
+      columnIndex,
+      newBoard,
+    );
+
     if (this.rules.isBoardFull(newBoard[playerTurn])) {
-      return this.handleRoundEnd(matchId, match, newBoard);
+      return this.handleRoundEnd(matchId, match, newBoard, gameState.matchRoundNumber);
     }
 
     const nextTurn: Turn = playerTurn === "p1" ? "p2" : "p1";
@@ -86,6 +97,7 @@ export class MatchService {
       currentTurn: nextTurn,
       diceValue: this.rules.rollDice(),
       turnExpiresAt: null,
+      matchRoundNumber: gameState.matchRoundNumber,
       state: newBoard,
     };
     await this.writeGameState(matchId, newState);
@@ -103,6 +115,7 @@ export class MatchService {
       currentTurn: "p1",
       diceValue: this.rules.rollDice(),
       turnExpiresAt: null,
+      matchRoundNumber: 1,
       state: {
         p1: this.rules.makeEmptyBoard(config.gridSize),
         p2: this.rules.makeEmptyBoard(config.gridSize),
@@ -256,13 +269,18 @@ export class MatchService {
   }
 
   private determineMatchWinner(
-    rounds: Round[],
+    turns: MatchTurn[],
     bestOf: number,
   ): Turn | null {
+    // turns are ordered by id ASC — last entry per matchRound = final board for that round
+    const lastByRound = new Map<number, MatchTurn>();
+    for (const turn of turns) {
+      lastByRound.set(turn.matchRound, turn);
+    }
     const wins = { p1: 0, p2: 0 };
-    for (const round of rounds) {
-      const p1 = this.rules.scoreBoard(round.state.p1);
-      const p2 = this.rules.scoreBoard(round.state.p2);
+    for (const [, lastTurn] of lastByRound) {
+      const p1 = this.rules.scoreBoard(lastTurn.boardState.p1);
+      const p2 = this.rules.scoreBoard(lastTurn.boardState.p2);
       if (p1 > p2) wins.p1++;
       else if (p2 > p1) wins.p2++;
     }
@@ -276,13 +294,10 @@ export class MatchService {
     matchId: number,
     match: MatchWithPlayers,
     boardState: BoardState,
+    currentMatchRound: number,
   ): Promise<PlaceDieResult> {
-    const existingRounds = await this.matchRepository.getRounds(matchId);
-    const newRoundNumber = existingRounds.length + 1;
-    await this.matchRepository.insertRound(matchId, newRoundNumber, boardState);
-
-    const allRounds = await this.matchRepository.getRounds(matchId);
-    const winner = this.determineMatchWinner(allRounds, match.bestOf);
+    const allTurns = await this.turnService.getByMatchId(matchId);
+    const winner = this.determineMatchWinner(allTurns, match.bestOf);
     const p1Score = this.rules.scoreBoard(boardState.p1);
     const p2Score = this.rules.scoreBoard(boardState.p2);
 
@@ -313,6 +328,7 @@ export class MatchService {
         currentTurn: winner,
         diceValue: null,
         turnExpiresAt: null,
+        matchRoundNumber: currentMatchRound,
         state: boardState,
       };
       return {
@@ -328,6 +344,7 @@ export class MatchService {
       currentTurn: "p1",
       diceValue: this.rules.rollDice(),
       turnExpiresAt: null,
+      matchRoundNumber: currentMatchRound + 1,
       state: {
         p1: this.rules.makeEmptyBoard(match.gridSize),
         p2: this.rules.makeEmptyBoard(match.gridSize),

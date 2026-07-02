@@ -15,6 +15,7 @@ export interface GameState {
   currentTurn: Turn
   diceValue: number | null
   turnExpiresAt: number | null
+  matchRoundNumber: number
   state: BoardState
 }
 

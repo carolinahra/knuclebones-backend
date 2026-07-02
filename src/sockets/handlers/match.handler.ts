@@ -12,6 +12,7 @@ export class ForfeitTracker {
   private readonly pendingTimers = new Map<number, { timer: NodeJS.Timeout; uuid: string }>()
   private readonly allTimers = new Set<NodeJS.Timeout>()
   private readonly activeSockets = new Map<string, Set<string>>()
+  private cancelled = false
 
   registerSocket(matchId: number, uuid: string, socketId: string): void {
     const key = `${matchId}:${uuid}`
@@ -30,6 +31,7 @@ export class ForfeitTracker {
   }
 
   schedule(matchId: number, uuid: string, onExpire: () => void, graceMs: number): void {
+    if (this.cancelled) return
     const timer = setTimeout(onExpire, graceMs)
     this.pendingTimers.set(matchId, { timer, uuid })
     this.allTimers.add(timer)
@@ -51,8 +53,9 @@ export class ForfeitTracker {
     this.pendingTimers.delete(matchId)
   }
 
-  /** Cancels every timer ever scheduled. Used on graceful shutdown / test teardown. */
+  /** Cancels every timer ever scheduled and prevents new ones. Used on graceful shutdown / test teardown. */
   cancelAll(): void {
+    this.cancelled = true
     for (const timer of this.allTimers) clearTimeout(timer)
     this.allTimers.clear()
     this.pendingTimers.clear()

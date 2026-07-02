@@ -20,15 +20,18 @@ export interface MatchTable {
   match: MatchTableDef
 }
 
-interface RoundTableDef {
+interface TurnTableDef {
   id: Generated<number>
   match_id: number
-  round_number: number
-  state: string | Record<string, unknown>  // mysql2 returns JSON columns pre-parsed
+  match_round: number
+  player: string
+  dice_value: number
+  column_index: number
+  board_state: string | Record<string, unknown>  // mysql2 returns JSON pre-parsed
 }
 
-export type RoundTuple = Selectable<RoundTableDef>
+export type TurnTuple = Selectable<TurnTableDef>
 
-export interface RoundTable {
-  round: RoundTableDef
+export interface TurnTable {
+  turn: TurnTableDef
 }

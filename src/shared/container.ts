@@ -10,6 +10,9 @@ import { CoinsService } from '../modules/coins/coins.service'
 import { LobbyService } from '../modules/lobby/lobby.service'
 import { KyselyMatchRepository } from '../modules/match/match.repository'
 import type { MatchRepository } from '../modules/match/match.repository'
+import { KyselyTurnRepository } from '../modules/match/turn.repository'
+import type { TurnRepository } from '../modules/match/turn.repository'
+import { TurnService } from '../modules/match/turn.service'
 import { MatchService } from '../modules/match/match.service'
 import { RoomService } from '../modules/match/room.service'
 import { RulesEngine } from '../modules/match/rules'
@@ -30,6 +33,8 @@ interface ContainerProps {
   coinsService?: CoinsService
   lobbyService?: LobbyService
   matchRepository?: MatchRepository
+  turnRepository?: TurnRepository
+  turnService?: TurnService
   matchService?: MatchService
   roomService?: RoomService
   botService?: BotService
@@ -133,6 +138,22 @@ export class Container {
 
   set matchRepository(repo: MatchRepository) { this.props.matchRepository = repo }
 
+  get turnRepository() {
+    if (this.props.turnRepository) return this.props.turnRepository
+    this.props.turnRepository = new KyselyTurnRepository(this.database)
+    return this.props.turnRepository
+  }
+
+  set turnRepository(repo: TurnRepository) { this.props.turnRepository = repo }
+
+  get turnService() {
+    if (this.props.turnService) return this.props.turnService
+    this.props.turnService = new TurnService(this.turnRepository)
+    return this.props.turnService
+  }
+
+  set turnService(service: TurnService) { this.props.turnService = service }
+
   get botService() {
     if (this.props.botService) return this.props.botService
     this.props.botService = new LocalAIBotService()
@@ -149,6 +170,7 @@ export class Container {
       this.coinsService,
       this.playerService,
       this.redis,
+      this.turnService,
       this.rulesEngine,
     )
     return this.props.matchService
