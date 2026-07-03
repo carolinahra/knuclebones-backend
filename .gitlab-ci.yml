@@ -53,9 +53,9 @@ deploy_production:
     - echo "$SSH_PRIVATE_KEY" | tr -d '\r' | ssh-add -
     - mkdir -p ~/.ssh
     - chmod 700 ~/.ssh
-    - ssh-keyscan -H "$VPS_HOST" >> ~/.ssh/known_hosts
+    - ssh-keyscan -H -p 222 "$VPS_HOST" >> ~/.ssh/known_hosts
     - chmod 644 ~/.ssh/known_hosts
   script:
-    - rsync -az --delete dist/ "$VPS_USER@$VPS_HOST:$APP_DIR/dist/"
-    - rsync -az package.json package-lock.json "$VPS_USER@$VPS_HOST:$APP_DIR/"
-    - ssh "$VPS_USER@$VPS_HOST" "cd $APP_DIR && npm ci --omit=dev && mkdir -p tmp && touch tmp/restart.txt"
+    - rsync -az -e "ssh -p 222" --delete dist/ "$VPS_USER@$VPS_HOST:$APP_DIR/dist/"
+    - rsync -az -e "ssh -p 222" package.json package-lock.json "$VPS_USER@$VPS_HOST:$APP_DIR/"
+    - ssh -p 222 "$VPS_USER@$VPS_HOST" "cd $APP_DIR && npm ci --omit=dev && mkdir -p tmp && touch tmp/restart.txt"
