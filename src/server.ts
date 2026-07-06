@@ -12,7 +12,7 @@ const app = createApp(container)
 const server = http.createServer(app)
 
 export const io = new Server(server, {
-  cors: { origin: '*' },
+  cors: { origin: process.env.FRONTEND_URL },
   maxHttpBufferSize: 1e4,
 })
 
