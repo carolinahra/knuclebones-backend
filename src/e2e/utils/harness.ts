@@ -25,7 +25,7 @@ const DB = {
   port: Number(process.env.E2E_DB_PORT ?? process.env.DB_PORT ?? 3306),
   user: process.env.E2E_DB_USER ?? process.env.DB_USER ?? "root",
   password: process.env.E2E_DB_PASSWORD ?? process.env.DB_PASSWORD ?? "",
-  database: "knuclebones_test",
+  database: "knucklebones_test",
 };
 
 const REDIS_URL = process.env.E2E_REDIS_URL ?? "redis://localhost:6379/1";
@@ -109,7 +109,7 @@ export class KnuckleBonesHarness {
     const { user, password, host, port } = DB;
     return new Promise((resolve, reject) =>
       exec(
-        `mysql --skip-ssl -u${user} -p${password} -h${host} -P${port} -e "CREATE DATABASE IF NOT EXISTS knuclebones_test"`,
+        `mysql --skip-ssl -u${user} -p${password} -h${host} -P${port} -e "CREATE DATABASE IF NOT EXISTS knucklebones_test"`,
         (err) => (err ? reject(err) : resolve()),
       ),
     );

@@ -229,7 +229,7 @@ export const container = new Container({
     port: Number(process.env.DB_PORT ?? 3306),
     user: process.env.DB_USER ?? 'root',
     password: process.env.DB_PASSWORD ?? '',
-    database: process.env.DB_NAME ?? 'knuclebones',
+    database: process.env.DB_NAME ?? 'knucklebones',
   },
   redisUrl: process.env.REDIS_URL ?? 'redis://localhost:6379',
 })

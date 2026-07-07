@@ -12,9 +12,9 @@ services:
       PORT: 3000
       DB_HOST: mysql
       DB_PORT: 3306
-      DB_USER: knuclebones
-      DB_PASSWORD: knuclebones
-      DB_NAME: knuclebones
+      DB_USER: knucklebones
+      DB_PASSWORD: knucklebones
+      DB_NAME: knucklebones
       REDIS_URL: redis://redis:6379
     depends_on:
       mysql:
@@ -26,9 +26,9 @@ services:
     image: mysql:8
     environment:
       MYSQL_ROOT_PASSWORD: root
-      MYSQL_DATABASE: knuclebones
-      MYSQL_USER: knuclebones
-      MYSQL_PASSWORD: knuclebones
+      MYSQL_DATABASE: knucklebones
+      MYSQL_USER: knucklebones
+      MYSQL_PASSWORD: knucklebones
     ports:
       - "3326:3306"
     volumes:
